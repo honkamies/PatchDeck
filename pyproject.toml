@@ -1,6 +1,6 @@
 [project]
 name = "patchdeck"
-version = "0.2.0"
+version = "0.2.1"
 description = "Adobe Bridge-style companion image browser for Patchy Image Editor"
 requires-python = ">=3.11"
 dependencies = [

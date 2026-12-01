@@ -4,6 +4,8 @@
 
 A fast, free, Adobe Bridge-style companion file & image browser built for working alongside **[Patchy Image Editor](https://github.com/SethRobinson/Patchy)** — created out of the need for an Adobe Bridge workflow without an Adobe subscription.
 
+![PatchDeck screenshot](screenshot.png)
+
 ## Features
 
 - **Multi-format Thumbnails & Live Preview:** Fast background-threaded thumbnails and high-resolution previews for **PSD/PSB** (instant embedded-thumbnail extraction + `psd-tools` fallback), **TIF/TIFF** (16-bit, CMYK, multi-page), **PDF** (multi-page navigation via `pypdfium2`), **SVG**, **KRA**, **ORA**, and standard image formats (PNG, JPG, WebP, GIF, BMP, ICO, etc.).
