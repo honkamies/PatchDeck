@@ -33,14 +33,19 @@ def main() -> int:
     app.setApplicationName("PatchDeck")
     app.setOrganizationName("PatchDeck")
 
+    icon = QIcon()
     ico_path = _resolve_asset("patchdeck.ico")
     png_path = _resolve_asset("patchdeck.png")
     if ico_path.is_file():
-        app.setWindowIcon(QIcon(str(ico_path)))
-    elif png_path.is_file():
-        app.setWindowIcon(QIcon(str(png_path)))
+        icon = QIcon(str(ico_path))
+    if icon.isNull() and png_path.is_file():
+        icon = QIcon(str(png_path))
+    if not icon.isNull():
+        app.setWindowIcon(icon)
 
     win = MainWindow(app)
+    if not icon.isNull():
+        win.setWindowIcon(icon)
     win.show()
     return app.exec()
 
