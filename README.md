@@ -1,4 +1,6 @@
-# PatchDeck (PatchyBrowser)
+<img src="patchybrowser/assets/patchdeck.png" width="84" height="84" alt="PatchDeck icon">
+
+# PatchDeck
 
 A fast, free, Adobe Bridge-style companion file & image browser built for working alongside **[Patchy Image Editor](https://github.com/SethRobinson/Patchy)** — created out of the need for an Adobe Bridge workflow without an Adobe subscription.
 

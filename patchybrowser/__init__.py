@@ -1,3 +1,3 @@
-"""PatchyBrowser - Adobe Bridge-style companion browser for Patchy Image Editor."""
+"""PatchDeck - Adobe Bridge-style companion browser for Patchy Image Editor."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
