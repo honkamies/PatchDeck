@@ -29,3 +29,7 @@ uv pip install PySide6 Pillow psd-tools pypdfium2
 ```
 
 Then double-click **`run.bat`** (or run `.venv\Scripts\python.exe -m patchybrowser.main`).
+
+## License
+
+Licensed under the [MIT License](LICENSE).
