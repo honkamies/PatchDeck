@@ -47,6 +47,7 @@ class AppConfig:
     sort_desc: bool = False
     cache_mode: str = "folder"  # "folder" (portable .patchdeck_thumbs) or "appdata"
     remember_last_folder: bool = True
+    check_updates_on_startup: bool = True
     folder_color: str = DEFAULT_FOLDER_COLOR
     window_geometry: str = ""
     splitter_sizes: List[int] = field(default_factory=lambda: [230, 720, 320])
@@ -225,6 +226,7 @@ def load_config() -> AppConfig:
                 sort_desc=bool(raw.get("sort_desc", False)),
                 cache_mode=raw.get("cache_mode", "folder"),
                 remember_last_folder=bool(raw.get("remember_last_folder", True)),
+                check_updates_on_startup=bool(raw.get("check_updates_on_startup", True)),
                 folder_color=str(raw.get("folder_color", DEFAULT_FOLDER_COLOR) or DEFAULT_FOLDER_COLOR),
                 window_geometry=raw.get("window_geometry", ""),
                 splitter_sizes=raw.get("splitter_sizes", [230, 720, 320]),

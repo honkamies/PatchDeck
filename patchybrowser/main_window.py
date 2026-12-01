@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import __version__
 from .batch_rename import BatchRenameDialog
 from .config import (
     APP_WORKING_NAME,
@@ -55,6 +56,7 @@ from .metadata_store import COLOR_LABELS, FolderMetadataStore
 from .preview_panel import PreviewPanel
 from .theme import ThemeColors, apply_app_theme, apply_windows_titlebar_theme
 from .thumbnails import ThumbnailManager, clear_folder_cache
+from .updater import ReleaseInfo, UpdateCheckThread, UpdateDialog
 
 
 class MainWindow(QMainWindow):
@@ -73,6 +75,8 @@ class MainWindow(QMainWindow):
         self._syncing_tree: bool = False
         self._clipboard_files: List[str] = []
         self._clipboard_mode: str = ""  # "copy" or "move"
+        self._update_thread: Optional[UpdateCheckThread] = None
+        self._available_release: Optional[ReleaseInfo] = None
 
         self.setWindowTitle(APP_WORKING_NAME)
         self.resize(1320, 820)
@@ -101,6 +105,9 @@ class MainWindow(QMainWindow):
             pics = Path.home() / "Pictures"
             start = str(pics) if pics.is_dir() else str(Path.home())
         self.navigate_to(start, push_history=True)
+
+        if self._config.check_updates_on_startup:
+            QTimer.singleShot(1500, lambda: self._check_for_updates(manual=False))
 
     # ------------------------------------------------------------------ UI setup
 
@@ -206,8 +213,26 @@ class MainWindow(QMainWindow):
         act_clear_folder_cache.triggered.connect(self._clear_current_folder_cache)
         cache_menu.addAction(act_clear_folder_cache)
 
+        settings_menu.addSeparator()
+        self.act_auto_update = QAction("Check for Updates on Startup", self)
+        self.act_auto_update.setCheckable(True)
+        self.act_auto_update.setChecked(self._config.check_updates_on_startup)
+        self.act_auto_update.toggled.connect(self._on_toggle_auto_update)
+        settings_menu.addAction(self.act_auto_update)
+
+        act_check_updates = QAction(f"Check for Updates... (v{__version__})", self)
+        act_check_updates.triggered.connect(lambda: self._check_for_updates(manual=True))
+        settings_menu.addAction(act_check_updates)
+
         self.btn_settings.setMenu(settings_menu)
         tb.addWidget(self.btn_settings)
+
+        # Appears automatically in toolbar when a newer GitHub release is detected
+        self.btn_update = QPushButton("Update Available")
+        self.btn_update.setObjectName("primaryButton")
+        self.btn_update.setVisible(False)
+        self.btn_update.clicked.connect(self._open_update_dialog)
+        tb.addWidget(self.btn_update)
         tb.addSeparator()
 
         # Preview & Always on Top toggles
@@ -726,6 +751,57 @@ class MainWindow(QMainWindow):
         if checked and self._current_folder:
             self._config.last_folder = self._current_folder
         save_config(self._config)
+
+    def _on_toggle_auto_update(self, checked: bool) -> None:
+        self._config.check_updates_on_startup = checked
+        save_config(self._config)
+
+    def _check_for_updates(self, manual: bool = False) -> None:
+        if self._update_thread is not None and self._update_thread.isRunning():
+            return
+        if manual:
+            self.status_info.setText("Checking for updates...")
+        thread = UpdateCheckThread(current_version=__version__, parent=self)
+        thread.update_available.connect(lambda rel: self._on_update_found(rel, manual))
+        thread.up_to_date.connect(lambda ver: self._on_up_to_date(ver, manual))
+        thread.check_failed.connect(lambda err: self._on_update_error(err, manual))
+        thread.finished.connect(thread.deleteLater)
+        self._update_thread = thread
+        thread.start()
+
+    def _on_update_found(self, release: ReleaseInfo, manual: bool) -> None:
+        self._available_release = release
+        self.btn_update.setText(f"Update {release.tag}")
+        self.btn_update.setToolTip(f"{release.name} is available — click to download & install")
+        self.btn_update.setVisible(True)
+        self.status_info.setText(f"Update available: {release.name}")
+        if manual:
+            self._open_update_dialog()
+
+    def _on_up_to_date(self, version: str, manual: bool) -> None:
+        if manual:
+            self.status_info.setText(f"PatchDeck v{version} is up to date")
+            QMessageBox.information(
+                self,
+                "Up to Date",
+                f"You're running the latest version of {APP_WORKING_NAME} (v{version}).",
+            )
+
+    def _on_update_error(self, err: str, manual: bool) -> None:
+        if manual:
+            self.status_info.setText("Update check failed")
+            QMessageBox.warning(
+                self,
+                "Update Check Failed",
+                f"Could not check GitHub for updates:\n{err}",
+            )
+
+    def _open_update_dialog(self) -> None:
+        if self._available_release is None:
+            return
+        dlg = UpdateDialog(self._available_release, self)
+        dlg.install_started.connect(self.close)
+        dlg.exec()
 
     def _choose_folder_color(self) -> None:
         initial = QColor(self._config.folder_color)
