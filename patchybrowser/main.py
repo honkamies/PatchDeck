@@ -20,7 +20,9 @@ def _resolve_asset(name: str) -> Path:
 
 
 def main() -> int:
-    if sys.platform == "win32":
+    # Only override AppUserModelID when running via pythonw.exe (dev mode);
+    # the compiled PatchDeck.exe already has its own identity and embedded icon.
+    if sys.platform == "win32" and not getattr(sys, "frozen", False):
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PatchDeck.App")
         except Exception:
