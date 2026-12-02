@@ -402,6 +402,7 @@ class MainWindow(QMainWindow):
         for key, label in [
             ("all", "All"),
             ("images", "Images"),
+            ("raw", "RAW"),
             ("psd", "PSD"),
             ("tiff", "TIF"),
             ("pdf", "PDF"),

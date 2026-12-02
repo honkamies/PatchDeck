@@ -40,21 +40,32 @@ try:
 except Exception:
     PSDImage = None
 
+try:
+    import rawpy
+except Exception:
+    rawpy = None
+
 
 IMAGE_EXTS = {
     ".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif", ".bmp", ".ico",
     ".tga", ".dds", ".svg", ".avif", ".heic", ".heif",
+}
+RAW_EXTS = {
+    ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".srf", ".sr2", ".dng",
+    ".raf", ".orf", ".rw2", ".pef", ".srw", ".rwl", ".3fr", ".iiq",
+    ".erf", ".kdc", ".dcr", ".mrw", ".x3f",
 }
 PSD_EXTS = {".psd", ".psb"}
 TIFF_EXTS = {".tif", ".tiff"}
 PDF_EXTS = {".pdf"}
 LAYERED_OTHER_EXTS = {".kra", ".ora"}
 
-SUPPORTED_EXTS = IMAGE_EXTS | PSD_EXTS | TIFF_EXTS | PDF_EXTS | LAYERED_OTHER_EXTS
+SUPPORTED_EXTS = IMAGE_EXTS | RAW_EXTS | PSD_EXTS | TIFF_EXTS | PDF_EXTS | LAYERED_OTHER_EXTS
 
 FILTER_GROUPS: Dict[str, Optional[set[str]]] = {
     "all": SUPPORTED_EXTS,
     "images": IMAGE_EXTS,
+    "raw": RAW_EXTS,
     "psd": PSD_EXTS,
     "tiff": TIFF_EXTS,
     "pdf": PDF_EXTS,
@@ -325,6 +336,53 @@ def _decode_pillow(path: str, max_dim: int, page_index: int = 0) -> Tuple[Option
     return None, meta
 
 
+def _decode_raw(path: str, max_dim: int, high_quality: bool = False) -> Tuple[Optional[QImage], MediaMetadata]:
+    """Decode Camera RAW files via LibRaw (rawpy): fast embedded JPEG preview + demosaic fallback."""
+    ext = Path(path).suffix.lstrip(".").upper()
+    meta = MediaMetadata(format_label=f"RAW ({ext})", color_mode="Camera RAW")
+    if rawpy is None:
+        return None, meta
+    try:
+        with rawpy.imread(path) as raw:
+            sizes = raw.sizes
+            meta.width = int(getattr(sizes, "iwidth", 0) or getattr(sizes, "width", 0))
+            meta.height = int(getattr(sizes, "iheight", 0) or getattr(sizes, "height", 0))
+
+            # Fast path: extract embedded camera JPEG/bitmap preview (~2-5 ms)
+            thumb_img: Optional[Image.Image] = None
+            try:
+                thumb = raw.extract_thumb()
+                if thumb.format == rawpy.ThumbFormat.JPEG:
+                    im = Image.open(io.BytesIO(thumb.data))
+                    im.load()
+                    try:
+                        im = ImageOps.exif_transpose(im)
+                    except Exception:
+                        pass
+                    thumb_img = im
+                elif thumb.format == rawpy.ThumbFormat.BITMAP:
+                    thumb_img = Image.fromarray(thumb.data)
+            except Exception:
+                thumb_img = None
+
+            # Use embedded preview whenever it's available (and large enough for preview pane)
+            if thumb_img is not None and (not high_quality or max(thumb_img.size) >= 600):
+                thumb_img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+                return _pil_to_qimage(thumb_img), meta
+
+            # Fallback: demosaic RAW sensor data with camera white balance
+            rgb = raw.postprocess(
+                use_camera_wb=True,
+                half_size=not high_quality,
+                no_auto_bright=False,
+            )
+            im = Image.fromarray(rgb)
+            im.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            return _pil_to_qimage(im), meta
+    except Exception:
+        return None, meta
+
+
 def decode_media(
     path: str,
     max_dim: int = 256,
@@ -333,6 +391,8 @@ def decode_media(
 ) -> Tuple[Optional[QImage], MediaMetadata]:
     """Decode a thumbnail or high-res preview for any supported format."""
     ext = Path(path).suffix.lower()
+    if ext in RAW_EXTS:
+        return _decode_raw(path, max_dim, high_quality=high_quality)
     if ext in PSD_EXTS:
         return _decode_psd(path, max_dim, high_quality=high_quality)
     if ext in PDF_EXTS:

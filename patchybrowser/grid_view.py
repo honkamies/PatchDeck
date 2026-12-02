@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 
 from .metadata_store import COLOR_LABELS, FolderMetadataStore
 from .theme import DARK_THEME, ThemeColors
-from .thumbnails import FILTER_GROUPS, SUPPORTED_EXTS, ThumbnailManager
+from .thumbnails import FILTER_GROUPS, RAW_EXTS, SUPPORTED_EXTS, ThumbnailManager
 
 
 PATH_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -159,6 +159,8 @@ def _badge_color_for_ext(ext: str, theme: ThemeColors) -> tuple[QColor, QColor]:
         return QColor("#0d9488"), QColor("#ffffff")
     if e in ("KRA", "ORA"):
         return QColor("#c2410c"), QColor("#ffffff")
+    if f".{e.lower()}" in RAW_EXTS:
+        return QColor("#059669"), QColor("#ffffff")
     return QColor(theme.badge_bg), QColor(theme.badge_text)
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "patchdeck"
-version = "0.3.3"
+version = "0.4.0"
 description = "Adobe Bridge-style companion image browser for Patchy Image Editor"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -9,6 +9,7 @@ dependencies = [
     "Pillow>=10.0",
     "psd-tools>=1.9.30",
     "pypdfium2>=4.30",
+    "rawpy>=0.23",
 ]
 
 [project.scripts]

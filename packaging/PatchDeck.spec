@@ -2,6 +2,7 @@
 """PyInstaller spec for PatchDeck (Windows --onedir build, trimmed Qt modules)."""
 
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_dynamic_libs
 
 ROOT = Path(SPECPATH).parent
 
@@ -53,7 +54,7 @@ EXCLUDED_QT = [
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
     pathex=[str(ROOT)],
-    binaries=[],
+    binaries=collect_dynamic_libs("rawpy"),
     datas=[
         (str(ROOT / "patchybrowser" / "assets"), "patchybrowser/assets"),
     ],
@@ -61,6 +62,7 @@ a = Analysis(
         "psd_tools",
         "pypdfium2",
         "PIL",
+        "rawpy",
     ],
     hookspath=[],
     hooksconfig={},
