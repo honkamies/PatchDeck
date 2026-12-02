@@ -52,7 +52,7 @@ class AppConfig:
     folder_color: str = DEFAULT_FOLDER_COLOR
     topbar_accent_color: str = DEFAULT_TOPBAR_COLOR
     window_geometry: str = ""
-    splitter_sizes: List[int] = field(default_factory=lambda: [230, 720, 320])
+    splitter_sizes: List[int] = field(default_factory=lambda: [270, 720, 330])
 
     def get_default_editor(self) -> Optional[EditorEntry]:
         for ed in self.editors:
@@ -232,7 +232,7 @@ def load_config() -> AppConfig:
                 folder_color=str(raw.get("folder_color", DEFAULT_FOLDER_COLOR) or DEFAULT_FOLDER_COLOR),
                 topbar_accent_color=str(raw.get("topbar_accent_color", DEFAULT_TOPBAR_COLOR) or DEFAULT_TOPBAR_COLOR),
                 window_geometry=raw.get("window_geometry", ""),
-                splitter_sizes=raw.get("splitter_sizes", [230, 720, 320]),
+                splitter_sizes=raw.get("splitter_sizes", [270, 720, 330]),
             )
             if not cfg.editors:
                 cfg.editors = detect_installed_editors()

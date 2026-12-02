@@ -325,6 +325,7 @@ class MainWindow(QMainWindow):
         # ---- Left pane: Favorites + Folder Tree ----
         left_pane = QFrame(self)
         left_pane.setObjectName("panelFrame")
+        left_pane.setMinimumWidth(220)
         left_layout = QVBoxLayout(left_pane)
         left_layout.setContentsMargins(4, 4, 4, 4)
         left_layout.setSpacing(4)
@@ -361,6 +362,8 @@ class MainWindow(QMainWindow):
         self.folder_tree.setHeaderHidden(True)
         for col in (1, 2, 3):
             self.folder_tree.hideColumn(col)
+        self.folder_tree.header().setStretchLastSection(False)
+        self.folder_tree.header().setSectionResizeMode(0, self.folder_tree.header().ResizeMode.ResizeToContents)
         self.folder_tree.setAnimated(False)
         self.folder_tree.setIndentation(16)
         self.folder_tree.clicked.connect(self._on_tree_clicked)
@@ -375,6 +378,7 @@ class MainWindow(QMainWindow):
 
         # ---- Center pane: Filter Bar + Thumbnail Grid ----
         center_pane = QWidget(self)
+        center_pane.setMinimumWidth(420)
         center_layout = QVBoxLayout(center_pane)
         center_layout.setContentsMargins(0, 0, 0, 0)
         center_layout.setSpacing(0)
@@ -472,9 +476,11 @@ class MainWindow(QMainWindow):
 
         # ---- Right pane: Preview & Metadata ----
         self.preview_panel = PreviewPanel(self._thumb_mgr, self)
+        self.preview_panel.setMinimumWidth(260)
         self.preview_panel.open_requested.connect(self._open_files_in_default_editor)
         self.preview_panel.pin_folder_requested.connect(self._toggle_favorite_path)
 
+        self.main_splitter.setChildrenCollapsible(False)
         self.main_splitter.addWidget(left_pane)
         self.main_splitter.addWidget(center_pane)
         self.main_splitter.addWidget(self.preview_panel)
@@ -535,7 +541,13 @@ class MainWindow(QMainWindow):
         self.btn_toggle_preview.setChecked(self._config.show_preview)
 
         if self._config.splitter_sizes and len(self._config.splitter_sizes) == 3:
-            self.main_splitter.setSizes(self._config.splitter_sizes)
+            left_w, center_w, right_w = self._config.splitter_sizes
+            left_w = max(240, left_w)
+            center_w = max(420, center_w)
+            right_w = max(280, right_w)
+            self.main_splitter.setSizes([left_w, center_w, right_w])
+        else:
+            self.main_splitter.setSizes([270, 720, 330])
 
         self._refresh_favorites_list()
         self._refresh_editors_ui()
