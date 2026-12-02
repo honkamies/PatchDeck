@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 from typing import List, Optional
 
 from PySide6.QtCore import QByteArray, QDir, QMimeData, QModelIndex, QPoint, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication
+from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -41,6 +42,7 @@ from .batch_rename import BatchRenameDialog
 from .config import (
     APP_WORKING_NAME,
     DEFAULT_FOLDER_COLOR,
+    DEFAULT_TOPBAR_COLOR,
     LOCAL_CACHE_DIR_NAME,
     AppConfig,
     EditorEntry,
@@ -116,6 +118,24 @@ class MainWindow(QMainWindow):
         tb.setMovable(False)
         self.addToolBar(tb)
 
+        # Subtle PatchDeck brand mark on the left so the window stands out from File Explorer
+        logo_lbl = QLabel(tb)
+        logo_path = (
+            Path(sys._MEIPASS) / "patchybrowser" / "assets" / "patchdeck.png"
+            if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
+            else Path(__file__).resolve().parent / "assets" / "patchdeck.png"
+        )
+        if logo_path.is_file():
+            pm = QPixmap(str(logo_path)).scaled(
+                22, 22,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            logo_lbl.setPixmap(pm)
+            logo_lbl.setContentsMargins(2, 0, 6, 0)
+            logo_lbl.setToolTip(f"{APP_WORKING_NAME} v{__version__}")
+            tb.addWidget(logo_lbl)
+
         self.btn_back = QPushButton("◀")
         self.btn_back.setFixedWidth(30)
         self.btn_back.setToolTip("Back")
@@ -178,6 +198,15 @@ class MainWindow(QMainWindow):
         self.act_remember_folder.setChecked(self._config.remember_last_folder)
         self.act_remember_folder.toggled.connect(self._on_toggle_remember_folder)
         settings_menu.addAction(self.act_remember_folder)
+        settings_menu.addSeparator()
+
+        act_topbar_color = QAction("Top Bar Accent Color...", self)
+        act_topbar_color.triggered.connect(self._choose_topbar_color)
+        settings_menu.addAction(act_topbar_color)
+
+        act_reset_topbar = QAction("Reset Top Bar Color", self)
+        act_reset_topbar.triggered.connect(self._reset_topbar_color)
+        settings_menu.addAction(act_reset_topbar)
         settings_menu.addSeparator()
 
         act_folder_color = QAction("Folder Color...", self)
@@ -472,16 +501,18 @@ class MainWindow(QMainWindow):
             self.btn_pin_top.setChecked(True)
 
     def _apply_theme(self) -> None:
-        colors: ThemeColors = apply_app_theme(self._app)
-        apply_windows_titlebar_theme(self, colors.is_dark)
+        accent = self._config.topbar_accent_color
+        colors: ThemeColors = apply_app_theme(self._app, topbar_accent=accent)
+        apply_windows_titlebar_theme(self, colors.is_dark, accent_hex=accent)
         self.grid.set_theme(colors)
         self.preview_panel.set_theme(colors)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        # Re-apply DWM titlebar theme once HWND is guaranteed created
-        colors = apply_app_theme(self._app)
-        apply_windows_titlebar_theme(self, colors.is_dark)
+        # Re-apply DWM titlebar/border theme once HWND is guaranteed created
+        accent = self._config.topbar_accent_color
+        colors = apply_app_theme(self._app, topbar_accent=accent)
+        apply_windows_titlebar_theme(self, colors.is_dark, accent_hex=accent)
 
     def closeEvent(self, event) -> None:
         self._hotkey.unregister()
@@ -721,7 +752,7 @@ class MainWindow(QMainWindow):
     def _on_toggle_always_on_top(self, checked: bool) -> None:
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, checked)
         self.show()
-        apply_windows_titlebar_theme(self, apply_app_theme(self._app).is_dark)
+        self._apply_theme()
 
     def _on_selection_changed(self, files: List[str]) -> None:
         self.preview_panel.set_selection(files)
@@ -802,6 +833,22 @@ class MainWindow(QMainWindow):
         dlg = UpdateDialog(self._available_release, self)
         dlg.install_started.connect(self.close)
         dlg.exec()
+
+    def _choose_topbar_color(self) -> None:
+        initial = QColor(self._config.topbar_accent_color)
+        chosen = QColorDialog.getColor(initial, self, "Choose Top Bar Accent Color")
+        if chosen.isValid():
+            hex_color = chosen.name()
+            self._config.topbar_accent_color = hex_color
+            save_config(self._config)
+            self._apply_theme()
+            self.status_info.setText(f"Top bar accent color set to {hex_color}")
+
+    def _reset_topbar_color(self) -> None:
+        self._config.topbar_accent_color = DEFAULT_TOPBAR_COLOR
+        save_config(self._config)
+        self._apply_theme()
+        self.status_info.setText("Top bar accent color reset to default")
 
     def _choose_folder_color(self) -> None:
         initial = QColor(self._config.folder_color)

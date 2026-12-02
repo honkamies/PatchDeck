@@ -20,6 +20,7 @@ if sys.platform == "win32":
 APP_WORKING_NAME = "PatchDeck"
 LOCAL_CACHE_DIR_NAME = ".patchdeck_thumbs"
 DEFAULT_FOLDER_COLOR = "#efd077"
+DEFAULT_TOPBAR_COLOR = "#e6a825"
 
 
 @dataclass
@@ -49,6 +50,7 @@ class AppConfig:
     remember_last_folder: bool = True
     check_updates_on_startup: bool = True
     folder_color: str = DEFAULT_FOLDER_COLOR
+    topbar_accent_color: str = DEFAULT_TOPBAR_COLOR
     window_geometry: str = ""
     splitter_sizes: List[int] = field(default_factory=lambda: [230, 720, 320])
 
@@ -228,6 +230,7 @@ def load_config() -> AppConfig:
                 remember_last_folder=bool(raw.get("remember_last_folder", True)),
                 check_updates_on_startup=bool(raw.get("check_updates_on_startup", True)),
                 folder_color=str(raw.get("folder_color", DEFAULT_FOLDER_COLOR) or DEFAULT_FOLDER_COLOR),
+                topbar_accent_color=str(raw.get("topbar_accent_color", DEFAULT_TOPBAR_COLOR) or DEFAULT_TOPBAR_COLOR),
                 window_geometry=raw.get("window_geometry", ""),
                 splitter_sizes=raw.get("splitter_sizes", [230, 720, 320]),
             )

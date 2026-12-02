@@ -112,8 +112,24 @@ def get_theme_colors(app: QApplication | None = None) -> ThemeColors:
     return DARK_THEME if is_os_dark_mode(app) else LIGHT_THEME
 
 
-def apply_windows_titlebar_theme(widget: QWidget, dark: bool) -> None:
-    """Enable native Windows 10/11 dark/light titlebar via DwmSetWindowAttribute."""
+def _blend_hex(base_hex: str, tint_hex: str, ratio: float) -> str:
+    """Blend tint_hex into base_hex by ratio (0..1) and return '#rrggbb'."""
+    b = QColor(base_hex)
+    t = QColor(tint_hex)
+    if not t.isValid():
+        return base_hex
+    r = int(round(b.red() * (1.0 - ratio) + t.red() * ratio))
+    g = int(round(b.green() * (1.0 - ratio) + t.green() * ratio))
+    bl = int(round(b.blue() * (1.0 - ratio) + t.blue() * ratio))
+    return QColor(r, g, bl).name()
+
+
+def apply_windows_titlebar_theme(
+    widget: QWidget,
+    dark: bool,
+    accent_hex: str = "",
+) -> None:
+    """Enable native Windows 10/11 dark/light titlebar and subtle Win11 border tint."""
     if sys.platform != "win32":
         return
     try:
@@ -124,11 +140,24 @@ def apply_windows_titlebar_theme(widget: QWidget, dark: bool) -> None:
         res = dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(value), ctypes.sizeof(value))
         if res != 0:
             dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(value), ctypes.sizeof(value))
+
+        # Subtle Windows 11 window border accent (DWMWA_BORDER_COLOR = 34, COLORREF = 0x00BBGGRR)
+        if accent_hex:
+            c = QColor(accent_hex)
+            if c.isValid():
+                colorref = ctypes.c_uint32(c.red() | (c.green() << 8) | (c.blue() << 16))
+                dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(colorref), ctypes.sizeof(colorref))
     except Exception:
         pass
 
 
-def build_stylesheet(c: ThemeColors) -> str:
+def build_stylesheet(c: ThemeColors, topbar_accent: str = "#e6a825") -> str:
+    accent_c = QColor(topbar_accent)
+    accent_hex = accent_c.name() if accent_c.isValid() else "#e6a825"
+    tb_top = _blend_hex(c.bg_panel, accent_hex, 0.16 if c.is_dark else 0.14)
+    tb_bot = _blend_hex(c.bg_panel, accent_hex, 0.04 if c.is_dark else 0.03)
+    tb_border = _blend_hex(c.border, accent_hex, 0.35)
+
     return f"""
     QMainWindow, QDialog {{
         background-color: {c.bg_window};
@@ -140,9 +169,10 @@ def build_stylesheet(c: ThemeColors) -> str:
         font-size: 9.5pt;
     }}
     QToolBar {{
-        background-color: {c.bg_panel};
+        background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {tb_top}, stop:1 {tb_bot});
         border: none;
-        border-bottom: 1px solid {c.border};
+        border-top: 3px solid {accent_hex};
+        border-bottom: 1px solid {tb_border};
         spacing: 6px;
         padding: 4px 8px;
     }}
@@ -303,7 +333,7 @@ def build_stylesheet(c: ThemeColors) -> str:
     """
 
 
-def apply_app_theme(app: QApplication) -> ThemeColors:
+def apply_app_theme(app: QApplication, topbar_accent: str = "#e6a825") -> ThemeColors:
     colors = get_theme_colors(app)
     app.setStyle("Fusion")
     pal = QPalette()
@@ -317,5 +347,5 @@ def apply_app_theme(app: QApplication) -> ThemeColors:
     pal.setColor(QPalette.ColorRole.Highlight, QColor(colors.accent))
     pal.setColor(QPalette.ColorRole.HighlightedText, QColor(colors.accent_text))
     app.setPalette(pal)
-    app.setStyleSheet(build_stylesheet(colors))
+    app.setStyleSheet(build_stylesheet(colors, topbar_accent=topbar_accent))
     return colors
