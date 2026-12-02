@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from PySide6.QtCore import QByteArray, QDir, QMimeData, QModelIndex, QPoint, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QPixmap
+from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -61,6 +61,48 @@ from .thumbnails import ThumbnailManager, clear_folder_cache
 from .updater import ReleaseInfo, UpdateCheckThread, UpdateDialog
 
 
+class _AccentEdgeContainer(QWidget):
+    """Wraps toolbar + workspace and paints left/right borders fading from titlebar accent into window bg."""
+
+    BORDER_W = 3
+
+    def __init__(self, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+        self._accent_hex: str = DEFAULT_TOPBAR_COLOR
+        self._bg_hex: str = "#1b1b1d"
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(self.BORDER_W, 0, self.BORDER_W, 0)
+        self._layout.setSpacing(0)
+
+    def set_colors(self, accent_hex: str, bg_hex: str) -> None:
+        self._accent_hex = accent_hex
+        self._bg_hex = bg_hex
+        enabled = bool(accent_hex and accent_hex.lower() != "default" and QColor(accent_hex).isValid())
+        m = self.BORDER_W if enabled else 0
+        self._layout.setContentsMargins(m, 0, m, 0)
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        bg = QColor(self._bg_hex)
+        painter.fillRect(self.rect(), bg)
+
+        if self._accent_hex and self._accent_hex.lower() != "default":
+            accent = QColor(self._accent_hex)
+            if accent.isValid():
+                w = self.width()
+                h = self.height()
+                fade_h = max(180, int(h * 0.48))
+                grad = QLinearGradient(0, 0, 0, fade_h)
+                grad.setColorAt(0.0, accent)
+                grad.setColorAt(0.65, QColor(accent.red(), accent.green(), accent.blue(), 80))
+                grad.setColorAt(1.0, bg)
+                bw = self.BORDER_W
+                painter.fillRect(0, 0, bw, h, grad)
+                painter.fillRect(w - bw, 0, bw, h, grad)
+        painter.end()
+
+
 class MainWindow(QMainWindow):
     def __init__(self, app: QApplication):
         super().__init__()
@@ -82,6 +124,9 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle(APP_WORKING_NAME)
         self.resize(1320, 820)
+
+        self._root_container = _AccentEdgeContainer(self)
+        self.setCentralWidget(self._root_container)
 
         self._build_toolbar()
         self._build_body()
@@ -114,9 +159,9 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ UI setup
 
     def _build_toolbar(self) -> None:
-        tb = QToolBar("Navigation", self)
+        tb = QToolBar("Navigation", self._root_container)
         tb.setMovable(False)
-        self.addToolBar(tb)
+        self._root_container._layout.addWidget(tb)
 
         self.btn_back = QPushButton("◀")
         self.btn_back.setFixedWidth(30)
@@ -270,8 +315,8 @@ class MainWindow(QMainWindow):
         self.addAction(refresh_act)
 
     def _build_body(self) -> None:
-        self.main_splitter = QSplitter(Qt.Orientation.Horizontal, self)
-        self.setCentralWidget(self.main_splitter)
+        self.main_splitter = QSplitter(Qt.Orientation.Horizontal, self._root_container)
+        self._root_container._layout.addWidget(self.main_splitter, 1)
 
         # ---- Left pane: Favorites + Folder Tree ----
         left_pane = QFrame(self)
@@ -490,6 +535,7 @@ class MainWindow(QMainWindow):
         accent = self._config.topbar_accent_color
         colors: ThemeColors = apply_app_theme(self._app, topbar_accent=accent)
         apply_windows_titlebar_theme(self, colors.is_dark, accent_hex=accent)
+        self._root_container.set_colors(accent, colors.bg_window)
         self.grid.set_theme(colors)
         self.preview_panel.set_theme(colors)
 

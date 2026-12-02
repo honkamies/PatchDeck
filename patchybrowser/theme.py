@@ -141,15 +141,17 @@ def apply_windows_titlebar_theme(
         if res != 0:
             dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(dark_val), ctypes.sizeof(dark_val))
 
-        # Windows 11 native titlebar background, text, and border color:
+        # Windows 11 native titlebar background and text color:
         # 34 = DWMWA_BORDER_COLOR, 35 = DWMWA_CAPTION_COLOR, 36 = DWMWA_TEXT_COLOR
         DWMWA_COLOR_DEFAULT = 0xFFFFFFFF
+        default_ref = ctypes.c_uint32(DWMWA_COLOR_DEFAULT)
         if accent_hex and accent_hex.lower() != "default":
             c = QColor(accent_hex)
             if c.isValid():
                 cap_ref = ctypes.c_uint32(_to_colorref(c))
                 dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(cap_ref), ctypes.sizeof(cap_ref))
-                dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(cap_ref), ctypes.sizeof(cap_ref))
+                # Keep OS default outer 1px border so our painted left/right edges fade cleanly to normal
+                dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(default_ref), ctypes.sizeof(default_ref))
 
                 text_c = QColor("#18181b") if _is_light_color(c) else QColor("#ffffff")
                 text_ref = ctypes.c_uint32(_to_colorref(text_c))
@@ -157,7 +159,6 @@ def apply_windows_titlebar_theme(
                 return
 
         # Reset to Windows OS default caption / text / border
-        default_ref = ctypes.c_uint32(DWMWA_COLOR_DEFAULT)
         dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(default_ref), ctypes.sizeof(default_ref))
         dwmapi.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(default_ref), ctypes.sizeof(default_ref))
         dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(default_ref), ctypes.sizeof(default_ref))
