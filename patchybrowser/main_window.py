@@ -118,24 +118,6 @@ class MainWindow(QMainWindow):
         tb.setMovable(False)
         self.addToolBar(tb)
 
-        # Subtle PatchDeck brand mark on the left so the window stands out from File Explorer
-        logo_lbl = QLabel(tb)
-        logo_path = (
-            Path(sys._MEIPASS) / "patchybrowser" / "assets" / "patchdeck.png"
-            if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
-            else Path(__file__).resolve().parent / "assets" / "patchdeck.png"
-        )
-        if logo_path.is_file():
-            pm = QPixmap(str(logo_path)).scaled(
-                22, 22,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            logo_lbl.setPixmap(pm)
-            logo_lbl.setContentsMargins(2, 0, 6, 0)
-            logo_lbl.setToolTip(f"{APP_WORKING_NAME} v{__version__}")
-            tb.addWidget(logo_lbl)
-
         self.btn_back = QPushButton("◀")
         self.btn_back.setFixedWidth(30)
         self.btn_back.setToolTip("Back")
@@ -200,13 +182,17 @@ class MainWindow(QMainWindow):
         settings_menu.addAction(self.act_remember_folder)
         settings_menu.addSeparator()
 
-        act_topbar_color = QAction("Top Bar Accent Color...", self)
+        act_topbar_color = QAction("Title Bar Color...", self)
         act_topbar_color.triggered.connect(self._choose_topbar_color)
         settings_menu.addAction(act_topbar_color)
 
-        act_reset_topbar = QAction("Reset Top Bar Color", self)
+        act_reset_topbar = QAction("Reset Title Bar Color (Orange)", self)
         act_reset_topbar.triggered.connect(self._reset_topbar_color)
         settings_menu.addAction(act_reset_topbar)
+
+        act_os_topbar = QAction("Use Windows Default Title Bar", self)
+        act_os_topbar.triggered.connect(self._use_os_topbar_color)
+        settings_menu.addAction(act_os_topbar)
         settings_menu.addSeparator()
 
         act_folder_color = QAction("Folder Color...", self)
@@ -835,20 +821,27 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     def _choose_topbar_color(self) -> None:
-        initial = QColor(self._config.topbar_accent_color)
-        chosen = QColorDialog.getColor(initial, self, "Choose Top Bar Accent Color")
+        cur = self._config.topbar_accent_color
+        initial = QColor(DEFAULT_TOPBAR_COLOR if cur == "default" else cur)
+        chosen = QColorDialog.getColor(initial, self, "Choose Title Bar Color")
         if chosen.isValid():
             hex_color = chosen.name()
             self._config.topbar_accent_color = hex_color
             save_config(self._config)
             self._apply_theme()
-            self.status_info.setText(f"Top bar accent color set to {hex_color}")
+            self.status_info.setText(f"Title bar color set to {hex_color}")
 
     def _reset_topbar_color(self) -> None:
         self._config.topbar_accent_color = DEFAULT_TOPBAR_COLOR
         save_config(self._config)
         self._apply_theme()
-        self.status_info.setText("Top bar accent color reset to default")
+        self.status_info.setText("Title bar color reset to default orange")
+
+    def _use_os_topbar_color(self) -> None:
+        self._config.topbar_accent_color = "default"
+        save_config(self._config)
+        self._apply_theme()
+        self.status_info.setText("Title bar set to Windows OS default")
 
     def _choose_folder_color(self) -> None:
         initial = QColor(self._config.folder_color)

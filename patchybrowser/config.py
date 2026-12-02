@@ -20,7 +20,7 @@ if sys.platform == "win32":
 APP_WORKING_NAME = "PatchDeck"
 LOCAL_CACHE_DIR_NAME = ".patchdeck_thumbs"
 DEFAULT_FOLDER_COLOR = "#efd077"
-DEFAULT_TOPBAR_COLOR = "#e6a825"
+DEFAULT_TOPBAR_COLOR = "#d97719"
 
 
 @dataclass
