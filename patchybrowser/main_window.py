@@ -121,6 +121,10 @@ class MainWindow(QMainWindow):
         self._clipboard_mode: str = ""  # "copy" or "move"
         self._update_thread: Optional[UpdateCheckThread] = None
         self._available_release: Optional[ReleaseInfo] = None
+        self._update_pulse_state: bool = False
+        self._update_pulse_timer = QTimer(self)
+        self._update_pulse_timer.setInterval(750)
+        self._update_pulse_timer.timeout.connect(self._tick_update_pulse)
 
         self.setWindowTitle(APP_WORKING_NAME)
         self.resize(1320, 820)
@@ -484,6 +488,13 @@ class MainWindow(QMainWindow):
         self.status_info = QLabel("Ready")
         sb.addWidget(self.status_info, 1)
 
+        # Eye-catching pulsing Update Available pill button in the status bar (never clipped!)
+        self.btn_update_status = QPushButton("  !  Update Available  ")
+        self.btn_update_status.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_update_status.setVisible(False)
+        self.btn_update_status.clicked.connect(self._open_update_dialog)
+        sb.addPermanentWidget(self.btn_update_status)
+
         self.hotkey_hint = QLabel("")
         self.hotkey_hint.setToolTip("Press Ctrl+Alt+B anywhere to show or hide PatchDeck")
         sb.addPermanentWidget(self.hotkey_hint)
@@ -547,6 +558,7 @@ class MainWindow(QMainWindow):
         apply_windows_titlebar_theme(self, colors.is_dark, accent_hex=accent)
 
     def closeEvent(self, event) -> None:
+        self._update_pulse_timer.stop()
         self._hotkey.unregister()
         self._config.last_folder = self._current_folder
         self._config.thumb_size = self.size_slider.value()
@@ -832,11 +844,38 @@ class MainWindow(QMainWindow):
         self._update_thread = thread
         thread.start()
 
+    def _tick_update_pulse(self) -> None:
+        if not self._available_release:
+            self._update_pulse_timer.stop()
+            return
+        self._update_pulse_state = not self._update_pulse_state
+        tag = self._available_release.tag
+        if self._update_pulse_state:
+            bg, border, fg = "#f59e0b", "#fbbf24", "#111827"
+            prefix = "● !"
+        else:
+            bg, border, fg = "#d97706", "#f59e0b", "#ffffff"
+            prefix = "○ !"
+        style = (
+            f"QPushButton {{ background-color: {bg}; color: {fg}; "
+            f"border: 1px solid {border}; border-radius: 5px; "
+            f"font-weight: 700; padding: 2px 10px; }}"
+            f"QPushButton:hover {{ background-color: #fbbf24; color: #111827; }}"
+        )
+        self.btn_update_status.setText(f"{prefix}  Update {tag} Available — Click to Install")
+        self.btn_update_status.setStyleSheet(style)
+        self.btn_update.setText(f"! Update {tag}")
+        self.btn_update.setStyleSheet(style)
+
     def _on_update_found(self, release: ReleaseInfo, manual: bool) -> None:
         self._available_release = release
-        self.btn_update.setText(f"Update {release.tag}")
         self.btn_update.setToolTip(f"{release.name} is available — click to download & install")
         self.btn_update.setVisible(True)
+        self.btn_update_status.setToolTip(f"{release.name} is available — click to download & install")
+        self.btn_update_status.setVisible(True)
+        self._update_pulse_state = False
+        self._tick_update_pulse()
+        self._update_pulse_timer.start()
         self.status_info.setText(f"Update available: {release.name}")
         if manual:
             self._open_update_dialog()
