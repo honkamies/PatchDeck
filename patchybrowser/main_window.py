@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-from PySide6.QtCore import QByteArray, QDir, QMimeData, QModelIndex, QPoint, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QLinearGradient, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QDir, QEvent, QMimeData, QModelIndex, QObject, QPoint, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QLinearGradient, QMouseEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -138,6 +138,7 @@ class MainWindow(QMainWindow):
 
         # Restore persisted UI state
         self._restore_state()
+        self._app.installEventFilter(self)
         self._hotkey.register()
         if self._hotkey.is_registered:
             self.hotkey_hint.setText(f"Hotkey: {self._hotkey.shortcut_label}")
@@ -169,12 +170,12 @@ class MainWindow(QMainWindow):
 
         self.btn_back = QPushButton("◀")
         self.btn_back.setFixedWidth(30)
-        self.btn_back.setToolTip("Back")
+        self.btn_back.setToolTip("Back (Mouse Back / Alt+Left)")
         self.btn_back.clicked.connect(self._go_back)
 
         self.btn_forward = QPushButton("▶")
         self.btn_forward.setFixedWidth(30)
-        self.btn_forward.setToolTip("Forward")
+        self.btn_forward.setToolTip("Forward (Mouse Forward / Alt+Right)")
         self.btn_forward.clicked.connect(self._go_forward)
 
         self.btn_up = QPushButton("▲")
@@ -312,11 +313,21 @@ class MainWindow(QMainWindow):
         self.btn_pin_top.toggled.connect(self._on_toggle_always_on_top)
         tb.addWidget(self.btn_pin_top)
 
-        # F5 refresh shortcut
+        # F5 refresh & Alt+Left / Alt+Right navigation shortcuts
         refresh_act = QAction(self)
         refresh_act.setShortcut("F5")
         refresh_act.triggered.connect(self._refresh_current_folder)
         self.addAction(refresh_act)
+
+        back_act = QAction(self)
+        back_act.setShortcut("Alt+Left")
+        back_act.triggered.connect(self._go_back)
+        self.addAction(back_act)
+
+        fwd_act = QAction(self)
+        fwd_act.setShortcut("Alt+Right")
+        fwd_act.triggered.connect(self._go_forward)
+        self.addAction(fwd_act)
 
     def _build_body(self) -> None:
         self.main_splitter = QSplitter(Qt.Orientation.Horizontal, self._root_container)
@@ -570,7 +581,25 @@ class MainWindow(QMainWindow):
         colors = apply_app_theme(self._app, topbar_accent=accent)
         apply_windows_titlebar_theme(self, colors.is_dark, accent_hex=accent)
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            event.type() == QEvent.Type.MouseButtonPress
+            and isinstance(event, QMouseEvent)
+            and QApplication.activeModalWidget() is None
+            and isinstance(watched, QWidget)
+            and watched.window() is self
+        ):
+            btn = event.button()
+            if btn == Qt.MouseButton.BackButton:
+                self._go_back()
+                return True
+            if btn == Qt.MouseButton.ForwardButton:
+                self._go_forward()
+                return True
+        return super().eventFilter(watched, event)
+
     def closeEvent(self, event) -> None:
+        self._app.removeEventFilter(self)
         self._update_pulse_timer.stop()
         self._hotkey.unregister()
         self._config.last_folder = self._current_folder
